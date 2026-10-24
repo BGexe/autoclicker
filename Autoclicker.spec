@@ -90,8 +90,8 @@ app = BUNDLE(
         'LSUIElement': True,
         'CFBundleName':               'Autoclicker',
         'CFBundleDisplayName':        'Autoclicker',
-        'CFBundleShortVersionString': '1.0.0',
-        'CFBundleVersion':            '1',
+        'CFBundleShortVersionString': '1.1.0',
+        'CFBundleVersion':            '2',
         'CFBundlePackageType':        'APPL',
         'NSAppleEventsUsageDescription':
             'Autoclicker necesita Apple Events para detectar atajos de teclado.',

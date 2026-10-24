@@ -50,7 +50,7 @@
  [],
  False,
  False,
- 1776357620,
+ 1792873794,
  [('runw',
    '/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/PyInstaller/bootloader/Darwin-64bit/runw',
    'EXECUTABLE')],

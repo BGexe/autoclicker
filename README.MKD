@@ -8,8 +8,11 @@ A powerful and elegant autoclicker application for macOS with support for both m
 
 ## Features
 
+- **Neumorphic dark UI**: custom-drawn controls (soft light/shadow relief) on a black surface
+- **Two speed modes**: "Clicks per time" or "Time per click" — each remembers its own value and unit
+
 ### Mouse Mode
-- **Click Speed Control**: Configure clicks per second or per minute
+- **Speed Modes**: Configure clicks per second/minute, or one click every N seconds/minutes
 - **Button Selection**: Choose between left, middle, or right mouse button
 - **Smart Click**: Option to pause clicking when the mouse is moving
 - **Customizable Delays**: Set a start delay and an auto-stop timer
@@ -22,8 +25,9 @@ A powerful and elegant autoclicker application for macOS with support for both m
 
 ### General
 - **Custom Hotkey**: Set any key combination to start/stop (default: F8)
+- **Guided permissions**: If Accessibility is missing, the app opens System Settings directly on the right pane
 - **Menu Bar Integration**: Lives in the macOS menu bar — no Dock icon
-- **Dark Gradient UI**: Native-looking interface built with Cocoa
+- **Dark Gradient UI**: Cocoa-drawn black surface with neumorphic (soft-shadow) controls
 - **Countdown Timer**: Visual feedback when starting with a delay
 - **Color-coded Status**: Green (ready), yellow (countdown), red (running), orange (paused)
 - **Sleep/Wake Support**: Keyboard listener automatically restarts after system sleep
@@ -52,25 +56,40 @@ A powerful and elegant autoclicker application for macOS with support for both m
 
 3. **Run the app**
    ```bash
-   python3 src/autoclicker.py
+   ./run.sh
+   ```
+
+   `run.sh` picks the first interpreter that can actually import `pyobjc`/`pynput`, which avoids the very common case where `python3` points to an Anaconda/pyenv install with a broken PyObjC. You can also run it directly:
+
+   ```bash
+   /usr/local/bin/python3 src/autoclicker.py
    ```
 
 ### Building a standalone .app (no Python required)
 
-Use the included build script — it compiles, signs, and cleans up permissions automatically:
+Use the included build script — it compiles, signs, and cleans up automatically:
 
 ```bash
 chmod +x build.sh
 ./build.sh
 ```
 
+Options:
+
+| Flag | Effect |
+|---|---|
+| `--copy` | Build and copy to `/Applications` without asking |
+| `--no-copy` | Leave only `dist/Autoclicker.app` |
+| `--reset-permissions` | Also clear the stored Accessibility (TCC) entry |
+| `--python PATH` | Force a specific Python interpreter |
+
 The script will:
-- Verify and install missing dependencies (PyInstaller, pyobjc, pynput)
+- Pick a Python 3.9+ interpreter that actually has working `pyobjc`/`pynput` (installing them if needed)
 - Compile with PyInstaller in `onedir` mode (required for Python 3.13 compatibility)
-- Sign the app with an ad-hoc identity (no Apple Developer account needed)
-- Remove the macOS quarantine flag
-- Clean the Accessibility entry from the TCC database so permissions are requested fresh
-- Optionally copy the app to `/Applications`
+- Sign the app with a **local, stable development certificate** (created once, reused afterwards) instead of an ad-hoc signature
+- Verify the signature, remove the macOS quarantine flag and, optionally, copy the app to `/Applications`
+
+> **Why the certificate matters:** ad-hoc signatures identify an app by its `cdhash`, which changes on every build, so macOS invalidates the Accessibility permission each time. The local certificate gives the app a stable identity (`identifier + certificate root`), so you **grant permissions once and keep them across rebuilds**. The first build that switches from ad-hoc to the certificate will still ask for permission one last time.
 
 > **Note:** The app is not notarized. If macOS blocks it on first open, right-click → Open → Open anyway, or run:
 > ```bash
@@ -79,15 +98,16 @@ The script will:
 
 ## Permissions
 
-On first launch, macOS will automatically show the Accessibility permission dialog. Once you grant it:
+On first launch, macOS shows the Accessibility dialog and the app **opens System Settings → Privacy & Security → Accessibility directly**, so you only need to flip the Autoclicker toggle. Once you grant it:
 
 - The **"Grant Accessibility permissions"** button disappears on its own
 - The status label turns green and shows **Ready**
 - The app is fully functional — no restart needed
+- The setting is remembered across rebuilds (the app is signed with a stable local certificate)
 
-The app detects the permission change in the background (polling every 2 seconds) without requiring any manual action beyond clicking Allow in System Preferences.
+The app detects the permission change in the background (polling every 2 seconds, for up to 5 minutes) without requiring any manual action beyond enabling the toggle in System Settings.
 
-> If you rebuild the app, the build script clears the old TCC entry so permissions are always requested cleanly, avoiding the macOS bug where re-signed binaries silently lose their previously granted permissions.
+If you ever want macOS to ask again from scratch, run `./build.sh --reset-permissions` or remove Autoclicker from the Accessibility list manually.
 
 Required permissions:
 
@@ -106,8 +126,18 @@ Required permissions:
 ## Configuration
 
 ### Speed
-- **Clicks/presses**: How many actions to perform (default: 20)
-- **Per**: `second` or `minute`
+
+The panel has two speed modes, selected with the segmented control at the top:
+
+| Mode | Reads as | Meaning |
+|---|---|---|
+| **Clicks per time** | `Click [20] times per [second/minute]` | `N` actions every second or minute |
+| **Time per click** | `Click every [1] [seconds/minutes]` | One action every `N` seconds or minutes |
+
+- **Amount**: Number of actions (rate mode) or the wait between actions (interval mode). Decimals are allowed, e.g. `0.5`
+- **Per / unit**: `second(s)` or `minute(s)`
+
+Each mode remembers its own value, so switching back and forth does not lose your settings.
 
 ### Delays
 - **Start after**: Seconds to wait before the first action (0 = immediate)
@@ -130,13 +160,17 @@ Click **Select key** and press the key you want to automate. The selected key is
 | Start / Stop | Hotkey (default F8) or Start/Stop button |
 | Change hotkey | Click the hotkey button, press new keys |
 | Select keyboard key | Click "Select key", press desired key |
-| Quit | Click **Salir** in the panel |
+| Quit | Click **Quit** in the panel |
 
 ## Troubleshooting
 
 **App doesn't click or press keys**
 - Grant Accessibility permission in System Preferences → Privacy & Security → Accessibility
-- If the permission keeps disappearing after a rebuild, run `build.sh` again — it clears the stale TCC entry automatically
+- If the permission keeps disappearing after a rebuild, check that `./build.sh` reported `Firma estable OK` — with an ad-hoc signature macOS drops the grant on every build
+- As a last resort: `./build.sh --reset-permissions` and enable the app again
+
+**`python3 src/autoclicker.py` crashes on import**
+- `python3` probably points to an Anaconda/pyenv environment with a broken PyObjC. Use `./run.sh`, which selects a working interpreter, or run `/usr/local/bin/python3 src/autoclicker.py`
 
 **Hotkey doesn't work**
 - Check that Input Monitoring permission is granted
@@ -158,6 +192,7 @@ Click **Select key** and press the key you want to automate. The selected key is
 - **Quartz / CGEvent** — Low-level mouse event simulation via `CGEventPost`
 - **pynput** — Global keyboard listener running in a daemon thread
 - **ctypes** — Direct calls to `AXIsProcessTrustedWithOptions` and `CFDictionaryCreate` without PyObjC (avoids segfault in PyInstaller bundles)
+- **Stable local code signing** — A self-signed "Autoclicker Local Dev" certificate in a dedicated keychain gives the app a stable designated requirement, so Accessibility permissions survive rebuilds
 - **PyInstaller `onedir` mode** — Keeps all dependencies inside the `.app` bundle, preventing the Python 3.13 Team ID mismatch error when extracting to `/tmp`
 
 ## Disclaimer
